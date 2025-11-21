@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>jonkiekonkie Game</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+    body { background: linear-gradient(135deg, #ff9a9e, #fad0c4); color: #fff; min-height: 100vh; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .screen { width: 100%; height: 100%; position: absolute; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; transition: opacity 0.5s, transform 0.5s; }
+    .hidden { opacity: 0; pointer-events: none; transform: scale(0.95); }
+    h1, h2, h3 { text-shadow: 2px 2px 4px rgba(0,0,0,0.4); }
+
+    button { padding: 15px 25px; border: none; background: #ff6f61; color: white; border-radius: 10px; font-size: 1rem; cursor: pointer; transition: transform 0.2s, background 0.2s; }
+    button:hover { transform: scale(1.05); background: #ff3b30; }
+
+    input { padding: 12px; border-radius: 8px; border: none; font-size: 1rem; width: 200px; margin-bottom: 10px; text-align: center; }
+
+    /* Category screen */
+    .categories { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; }
+    .category { width: 100px; height: 120px; background: rgba(255,255,255,0.9); border-radius: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; color: #333; cursor: pointer; transition: transform 0.2s; }
+    .category:hover { transform: scale(1.1); }
+    .category span { font-size: 2.5rem; }
+
+    /* Question screen */
+    #timerContainer { width: 250px; height: 40px; position: relative; margin-bottom: 20px; }
+    #joint { position: absolute; left: 0; top: 0; height: 100%; width: 100%; background: #c6a77e; border-radius: 20px 0 0 20px; overflow: hidden; }
+    #tip { position: absolute; right: 0; top: 0; width: 20px; height: 40px; background: #8b0000; border-radius: 0 20px 20px 0; }
+
+    /* Smoke animation on joint */
+    #smoke { position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); pointer-events: none; }
+    .smoke-puff { position: absolute; bottom: 0; width: 20px; height: 20px; background: rgba(200,200,200,0.5); border-radius: 50%; animation: puff 3s forwards; }
+    @keyframes puff {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(-60px) scale(2); opacity: 0; }
+    }
+
+    /* Scoreboard */
+    #scoreboard { margin-top: 20px; font-size: 1.2rem; }
+
+    /* Baby overlay */
+    #babyOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; visibility: hidden; opacity: 0; transition: opacity 0.3s; }
+    #babyOverlay.show { visibility: visible; opacity: 1; }
+    #babyOverlay img { width: 200px; animation: shake 0.5s infinite; }
+    #babyOverlay h1 { margin-top: 20px; color: #ff3b30; font-size: 2rem; }
+
+    @keyframes shake {
+      0% { transform: translate(1px, 1px) rotate(0deg); }
+      25% { transform: translate(-1px, -2px) rotate(-1deg); }
+      50% { transform: translate(-3px, 0px) rotate(1deg); }
+      75% { transform: translate(3px, 2px) rotate(0deg); }
+      100% { transform: translate(1px, -1px) rotate(1deg); }
+    }
+
+    /* Confetti canvas full screen */
+    #confettiCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 900; }
+
+  </style>
+</head>
+<body>
+
+  <!-- SCREENS -->
+  <div id="startScreen" class="screen">
+    <h1>jonkiekonkie</h1>
+    <div id="playerInputs">
+      <input type="text" placeholder="Naam speler 1" />
+      <input type="text" placeholder="Naam speler 2" />
+      <input type="text" placeholder="Naam speler 3" />
+      <input type="text" placeholder="Naam speler 4" />
+    </div>
+    <button id="startBtn">Start Game</button>
+  </div>
+
+  <div id="categoryScreen" class="screen hidden">
+    <h2>Kies een categorie</h2>
+    <div class="categories">
+      <div class="category" data-cat="sport"><span>🏀</span><h3>Sport</h3><p>Voorbeeld: Welke sport speel je met een bal?</p></div>
+      <div class="category" data-cat="muziek"><span>🎵</span><h3>Muziek</h3><p>Voorbeeld: Noem een nummer dat begint met B</p></div>
+      <div class="category" data-cat="dieren"><span>🐶</span><h3>Dieren</h3><p>Voorbeeld: Noem een huisdier</p></div>
+      <div class="category" data-cat="landen"><span>🌍</span><h3>Landen</h3><p>Voorbeeld: Noem een Europees land</p></div>
+      <div class="category" data-cat="bekend"><span>⭐</span><h3>Bekende mensen</h3><p>Voorbeeld: Noem een acteur</p></div>
+    </div>
+  </div>
+
+  <div id="questionScreen" class="screen hidden">
+    <h2 id="playerTurn">Beurt speler</h2>
+    <div id="questionText">…</div>
+    <div id="timerContainer">
+      <div id="joint"></div>
+      <div id="tip"></div>
+    </div>
+    <div id="smoke"></div>
+    <div id="scoreboard"></div>
+  </div>
+
+  <div id="babyOverlay">
+    <img src="https://i.ibb.co/1Xh6wKP/baby.png" alt="Baby">
+    <h1>Je bent de lul!</h1>
+  </div>
+
+  <canvas id="confettiCanvas"></canvas>
+
+<script>
+  // ========== STATE ==========  
+  const players = [];
+  let currentPlayer = 0;
+  let selectedCat = '';
+  const timerDuration = 20; // seconden
+  let timeLeft = timerDuration;
+  let timerInterval;
+  // Voorbeeld vragen (moet je je 100 vragenlijst zelf toevoegen later)
+  const questions = {
+    sport: ["Noem een sport met een bal", "Welke sport is populair in NL", "Wat is een teamsport?"],
+    muziek: ["Noem een nummer dat begint met B", "Welke artiest luister je vaak", "Wat is je favoriete hit"],
+    dieren: ["Noem een huisdier", "Welk dier leeft in het bos", "Wat is een gevaarlijk dier"],
+    landen: ["Noem een Europees land", "Noem een land met bergen", "Welk land heeft veel eilanden"],
+    bekend: ["Noem een acteur", "Noem een zanger", "Noem een beroemde persoon"]
+  };
+  const scores = [0,0,0,0];
+
+  // ========== DOM ==========  
+  const startScreen = document.getElementById('startScreen');
+  const categoryScreen = document.getElementById('categoryScreen');
+  const questionScreen = document.getElementById('questionScreen');
+  const babyOverlay = document.getElementById('babyOverlay');
+  const playerTurnEl = document.getElementById('playerTurn');
+  const questionTextEl = document.getElementById('questionText');
+  const jointEl = document.getElementById('joint');
+  const tipEl = document.getElementById('tip');
+  const smokeContainer = document.getElementById('smoke');
+  const scoreboardEl = document.getElementById('scoreboard');
+  const confettiCanvas = document.getElementById('confettiCanvas');
+  const ctx = confettiCanvas.getContext('2d');
+
+  // ========== EVENTS ==========  
+  document.getElementById('startBtn').onclick = () => {
+    document.querySelectorAll('#playerInputs input').forEach((inp, i) => {
+      players[i] = inp.value || `Speler ${i+1}`;
+    });
+    showScreen(categoryScreen);
+    updateScoreboard();
+  };
+
+  document.querySelectorAll('.category').forEach(cat => {
+    cat.onclick = () => {
+      selectedCat = cat.getAttribute('data-cat');
+      showScreen(questionScreen);
+      nextTurn();
+    };
+  });
+
+  // ========== SCREEN SWITCH ==========  
+  function showScreen(screen) {
+    [startScreen, categoryScreen, questionScreen].forEach(s => {
+      if (s === screen) {
+        s.classList.remove('hidden');
+      } else {
+        s.classList.add('hidden');
+      }
+    });
+  }
+
+  // ========== TURN / QUESTION ==========  
+  function nextTurn() {
+    playerTurnEl.textContent = `${players[currentPlayer]} is aan de beurt!`;
+    pickQuestion();
+    startTimer();
+  }
+
+  function pickQuestion() {
+    const arr = questions[selectedCat];
+    const q = arr[Math.floor(Math.random() * arr.length)];
+    questionTextEl.textContent = q;
+  }
+
+  // ========== TIMER & JOINT ==========  
+  function startTimer() {
+    clearInterval(timerInterval);
+    timeLeft = timerDuration;
+    jointEl.style.width = '100%';
+    tipEl.style.background = '#8b0000';
+    smokeContainer.innerHTML = '';
+
+    // Maak rook puffs af en toe
+    const smokeInterval = setInterval(() => {
+      createSmoke();
+    }, 1000);
+
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      const perc = (timeLeft / timerDuration) * 100;
+      jointEl.style.width = perc + '%';
+
+      // tip color roder naarmate tijd verstrijkt
+      const red = Math.min(255, Math.floor(((timerDuration - timeLeft) / timerDuration) * 255));
+      tipEl.style.background = `rgb(${139}, ${red}, 0)`;
+
+      if (timeLeft <= 0) {
+        clearInterval(timerInterval);
+        clearInterval(smokeInterval);
+        endTurn(false);
+      }
+    }, 1000);
+  }
+
+  function createSmoke() {
+    const puff = document.createElement('div');
+    puff.classList.add('smoke-puff');
+    puff.style.left = `${Math.random() * 30 + 50}px`;
+    smokeContainer.appendChild(puff);
+    setTimeout(() => puff.remove(), 3000);
+  }
+
+  // ========== END TURN ==========  
+  function endTurn(correct) {
+    // correct = false betekent te laat
+    if (!correct) {
+      showBaby();
+    } else {
+      triggerConfetti();
+      scores[currentPlayer]++;
+      playSound('confetti');
+    }
+    updateScoreboard();
+
+    // na delay, volgende speler
+    setTimeout(() => {
+      hideBaby();
+      currentPlayer = (currentPlayer + 1) % players.length;
+      nextTurn();
+    }, 2000);
+  }
+
+  // ========== BABY OVERLAY ==========  
+  function showBaby() {
+    babyOverlay.classList.add('show');
+    playSound('fail');
+  }
+  function hideBaby() {
+    babyOverlay.classList.remove('show');
+  }
+
+  // ========== SCOREBOARD ==========  
+  function updateScoreboard() {
+    let txt = players.map((p,i) => `${p}: ${scores[i]}`).join(' | ');
+    scoreboardEl.textContent = txt;
+  }
+
+  // ========== SOUNDS ==========  
+  function playSound(type) {
+    let audio;
+    if (type === 'click') {
+      audio = new Audio('https://freesound.org/data/previews/320/320181_5260877-lq.mp3');
+    } else if (type === 'confetti') {
+      audio = new Audio('https://freesound.org/data/previews/316/316847_4939433-lq.mp3');
+    } else if (type === 'fail') {
+      audio = new Audio('https://freesound.org/data/previews/171/171497_2437358-lq.mp3');
+    }
+    if (audio) audio.play();
+  }
+
+  // ========== CONFETTI ==========  
+  const confettiParticles = [];
+  function triggerConfetti() {
+    for (let i = 0; i < 100; i++) {
+      confettiParticles.push({
+        x: Math.random() * confettiCanvas.width,
+        y: Math.random() * confettiCanvas.height - confettiCanvas.height,
+        r: Math.random() * 4 + 2,
+        d: Math.random() * 10 + 10,
+        color: `hsla(${Math.random() * 360}, 100%, 50%, 1)`,
+        tilt: Math.random() * 10 - 10,
+        tiltAngleIncremental: Math.random() * 0.07 + 0.05,
+      });
+    }
+    renderConfetti();
+  }
+
+  function renderConfetti() {
+    confettiCanvas.width = window.innerWidth;
+    confettiCanvas.height = window.innerHeight;
+    ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    confettiParticles.forEach((p, idx) => {
+      p.tiltAngle += p.tiltAngleIncremental;
+      p.y += (Math.cos(p.d) + 3 + p.r / 2) * 0.5;
+      p.x += Math.sin(p.d);
+      p.tilt = Math.sin(p.tiltAngle) * 15;
+      ctx.beginPath();
+      ctx.lineWidth = p.r;
+      ctx.strokeStyle = p.color;
+      ctx.moveTo(p.x + p.tilt + p.r / 2, p.y);
+      ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r / 2);
+      ctx.stroke();
+      if (p.y > confettiCanvas.height) {
+        confettiParticles.splice(idx, 1);
+      }
+    });
+    if (confettiParticles.length > 0) {
+      requestAnimationFrame(renderConfetti);
+    } else {
+      ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    }
+  }
+
+  // ========== INITIALIZE ==========  
+  window.addEventListener('resize', () => {
+    confettiCanvas.width = window.innerWidth;
+    confettiCanvas.height = window.innerHeight;
+  });
+  confettiCanvas.width = window.innerWidth;
+  confettiCanvas.height = window.innerHeight;
+</script>
+
+</body>
+</html>
